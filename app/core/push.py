@@ -31,8 +31,10 @@ def _send_sync(sub: dict, payload_str: str) -> bool:
         return True
     except WebPushException as ex:
         logger.warning("❌ WebPush failed: %s", ex)
-        # 404 or 410 means subscription expired/uninstalled
-        if ex.response and ex.response.status_code in (404, 410, 400):
+        # 404/410: subscription expired or app uninstalled.
+        # 403: subscription was created with a different VAPID key (stale after key rotation).
+        # 400: malformed subscription. All of these can never succeed, so prune them.
+        if ex.response and ex.response.status_code in (400, 403, 404, 410):
             return False
         return True
     except Exception as e:
