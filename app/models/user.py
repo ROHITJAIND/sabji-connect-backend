@@ -17,6 +17,7 @@ class User(Document, BaseDocument):
     email: Optional[str] = None
     avatar_url: Optional[str] = None
     fcm_token: Optional[str] = None
+    push_subscriptions: list[dict] = Field(default_factory=list)  # Web Push subscriptions for mobile/desktop
     is_active: bool = True
 
     @field_validator("username", mode="before")

@@ -85,6 +85,20 @@ class RequestedItemService:
                     "requestedByRole": role_val,
                 },
             )
+
+            # Background Web Push to Admin and Sethji
+            import asyncio
+            from app.core.push import notify_family_roles
+            asyncio.create_task(
+                notify_family_roles(
+                    family_id=item.family_id,
+                    roles=[UserRole.ADMIN, UserRole.SETHJI],
+                    title="New Custom Item Added! 🥕",
+                    body=f'"{item.name}" was added by {req_by}.',
+                    data={"itemId": str(item.id), "url": "/requests", "tag": f"custom-item-{item.id}"},
+                    exclude_user_id=user.id,
+                )
+            )
         except Exception:
             pass
 

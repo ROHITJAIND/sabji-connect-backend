@@ -23,3 +23,6 @@ cloudinary==1.*
 
 # ── Utilities ────────────────────────────────────
 python-multipart==0.0.*
+
+# ── Web Push (Background Mobile Notifications) ───
+pywebpush>=2.5.0

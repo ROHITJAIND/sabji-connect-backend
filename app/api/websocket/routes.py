@@ -1,4 +1,4 @@
-﻿"""WebSocket route for real-time mobile updates."""
+"""WebSocket route for real-time mobile updates."""
 
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 
@@ -26,10 +26,25 @@ async def websocket_endpoint(
         await websocket.close(code=4001, reason="Invalid token")
         return
 
-    if not family_id:
-        family_id = "__global__"
+    subscribed_channels = [family_id] if family_id else []
 
-    await ws_manager.connect(websocket, family_id, user_id)
+    try:
+        from beanie import PydanticObjectId
+        from app.models.user import User
+        from app.models.enums import UserRole
+        if PydanticObjectId.is_valid(user_id):
+            u = await User.get(PydanticObjectId(user_id))
+            if u and u.role in (UserRole.ADMIN, UserRole.SETHJI):
+                if "__global__" not in subscribed_channels:
+                    subscribed_channels.append("__global__")
+    except Exception:
+        pass
+
+    if not subscribed_channels:
+        subscribed_channels = ["__global__"]
+
+    for channel in subscribed_channels:
+        await ws_manager.connect(websocket, channel, user_id)
 
     try:
         while True:
@@ -37,6 +52,8 @@ async def websocket_endpoint(
             if data == "ping":
                 await websocket.send_text('{"event":"pong"}')
     except WebSocketDisconnect:
-        await ws_manager.disconnect(websocket, family_id)
+        for channel in subscribed_channels:
+            await ws_manager.disconnect(websocket, channel)
     except Exception:
-        await ws_manager.disconnect(websocket, family_id)
+        for channel in subscribed_channels:
+            await ws_manager.disconnect(websocket, channel)

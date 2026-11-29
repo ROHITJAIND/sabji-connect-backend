@@ -148,6 +148,24 @@ class OrderService:
                 },
             )
 
+            # Send Web Push notification to Sethji and Admin in background (wakes phone if app is closed / screen off)
+            try:
+                from app.core.push import notify_family_roles
+                sender_name = order.created_by_name or "A family member"
+                item_cnt_str = f" ({len(order.items)} items)" if order.items else ""
+                asyncio.create_task(
+                    notify_family_roles(
+                        family_id=order.family_id,
+                        roles=[UserRole.SETHJI, UserRole.ADMIN],
+                        title="New Order Received! 🛒",
+                        body=f"{sender_name} sent a new grocery list{item_cnt_str}.",
+                        data={"orderId": str(order.id), "url": "/orders", "tag": f"order-created-{order.id}"},
+                        exclude_user_id=user.id,
+                    )
+                )
+            except Exception:
+                pass
+
         return OrderService.serialize_order(order)
 
     @staticmethod
@@ -231,6 +249,38 @@ class OrderService:
                     "isFinalized": is_finalized,
                 },
             )
+
+            # Background Web Push notifications (wakes device if app is closed or screen is off)
+            try:
+                from app.core.push import notify_family_roles, notify_users
+                # Case 1: Hukum updated the cart order -> notify Sethji and Admin
+                if user.role == UserRole.HUKUM and not is_finalized:
+                    sender = order.created_by_name or user.display_name or "Hukum"
+                    asyncio.create_task(
+                        notify_family_roles(
+                            family_id=order.family_id,
+                            roles=[UserRole.SETHJI, UserRole.ADMIN],
+                            title=f"Cart Updated by {sender} 📝",
+                            body=f"The grocery list has been updated ({len(order.items)} items).",
+                            data={"orderId": order_id, "url": "/orders", "tag": f"order-updated-{order_id}"},
+                            exclude_user_id=user.id,
+                        )
+                    )
+                # Case 2: Sethji or Admin completed / archived order -> notify Hukum
+                elif is_finalized or status_val == "Archived":
+                    if order.created_by:
+                        exp = update_data.get("total_expense", order.total_expense) or 0
+                        exp_str = f" Total: ₹{exp}" if exp else ""
+                        asyncio.create_task(
+                            notify_users(
+                                user_ids=[order.created_by],
+                                title="Cart Items Ready! 🎉",
+                                body=f"Sethji has completed your grocery order.{exp_str}",
+                                data={"orderId": order_id, "url": "/orders", "tag": f"order-finalized-{order_id}"},
+                            )
+                        )
+            except Exception:
+                pass
 
         return OrderService.serialize_order(order)
 
