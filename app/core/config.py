@@ -47,8 +47,8 @@ class Env(BaseSettings):
     FCM_SERVER_KEY: Optional[str] = None
 
     # ── Web Push Notifications (VAPID) ───────────────────────────
-    VAPID_PUBLIC_KEY: Optional[str] = "BP_cg7JHxJERkE4fk4vS2xuEo4ZkhTsduMED2zOBGdQ9r-F-h1MfP26ireJA9xZSGImKiKLc7RkId8oQ4CSwlOU"
-    VAPID_PRIVATE_KEY: Optional[str] = "LlxtcI9MOqJyohksFCWNVhnzeEozFD3CFee5oayVGZQ"
+    VAPID_PUBLIC_KEY: Optional[str] = None
+    VAPID_PRIVATE_KEY: Optional[str] = None
     VAPID_ADMIN_EMAIL: str = "mailto:admin@sabji.com"
 
     model_config = SettingsConfigDict(
