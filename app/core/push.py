@@ -20,22 +20,23 @@ def _send_sync(sub: dict, payload_str: str) -> bool:
         vapid_claims = {
             "sub": env.VAPID_ADMIN_EMAIL or "mailto:admin@sabji.com",
         }
-        webpush(
+        resp = webpush(
             subscription_info=sub,
             data=payload_str,
             vapid_private_key=env.VAPID_PRIVATE_KEY,
             vapid_claims=vapid_claims,
             ttl=86400,  # 24 hours
         )
+        logger.info("✅ WebPush delivered to FCM: status=%s endpoint=%s...", resp.status_code, sub.get("endpoint", "")[:45])
         return True
     except WebPushException as ex:
-        logger.warning("WebPush failed: %s", ex)
+        logger.warning("❌ WebPush failed: %s", ex)
         # 404 or 410 means subscription expired/uninstalled
         if ex.response and ex.response.status_code in (404, 410, 400):
             return False
         return True
     except Exception as e:
-        logger.warning("Push send exception: %s", e)
+        logger.warning("❌ Push send exception: %s", e)
         return True
 
 
@@ -137,6 +138,7 @@ async def notify_family_roles(
             continue
         target_ids.append(u.id)
 
+    logger.info("📢 notify_family_roles: family=%s target_users=%d (%s)", family_id, len(target_ids), [str(t) for t in target_ids])
     if target_ids:
         await notify_users(target_ids, title, body, data)
 
