@@ -1,4 +1,4 @@
-﻿"""WebSocket connection manager for real-time order and catalog updates."""
+"""WebSocket connection manager for real-time order and catalog updates."""
 
 import asyncio
 import json
@@ -37,10 +37,16 @@ class ConnectionManager:
         logger.info("WS disconnected: family=%s", family_id)
 
     async def broadcast_to_family(self, family_id: str, event: str, data: Any = None) -> None:
-        """Send a JSON message to all connected members of a family."""
+        """Send a JSON message to all connected members of a family and global listeners (e.g. Sethji/Admin)."""
         message = json.dumps({"event": event, "data": data})
         async with self._lock:
-            conns = self._connections.get(family_id, set()).copy()
+            family_conns = self._connections.get(family_id, set()).copy()
+            global_conns = (
+                self._connections.get("__global__", set()).copy()
+                if family_id != "__global__"
+                else set()
+            )
+            conns = family_conns | global_conns
 
         stale: list[WebSocket] = []
         for ws in conns:
@@ -52,7 +58,10 @@ class ConnectionManager:
         if stale:
             async with self._lock:
                 for ws in stale:
-                    self._connections.get(family_id, set()).discard(ws)
+                    if family_id in self._connections:
+                        self._connections[family_id].discard(ws)
+                    if "__global__" in self._connections:
+                        self._connections["__global__"].discard(ws)
 
     async def broadcast_to_all(self, event: str, data: Any = None) -> None:
         """Broadcast to every connected client."""

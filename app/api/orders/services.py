@@ -96,11 +96,18 @@ class OrderService:
             if body and body.order_date
             else datetime.now(timezone.utc).strftime("%Y-%m-%d")
         )
-        order_family_id = (
+        raw_family_id = (
             body.family_id
             if body and body.family_id
             else (user.family_ids[0] if user.family_ids else None)
         )
+        order_family_id = None
+        if raw_family_id:
+            try:
+                order_family_id = PydanticObjectId(str(raw_family_id))
+            except Exception:
+                order_family_id = None
+
         order_status = (
             body.status
             if body and body.status
@@ -127,12 +134,17 @@ class OrderService:
         await order.insert()
 
         if order.family_id:
+            status_val = order.status.value if hasattr(order.status, "value") else str(order.status)
             await ws_manager.broadcast_to_family(
-                order.family_id,
+                str(order.family_id),
                 "order_created",
                 {
                     "orderId": str(order.id),
-                    "status": order.status,
+                    "status": status_val,
+                    "createdBy": str(order.created_by) if order.created_by else None,
+                    "createdByName": order.created_by_name or "Family Member",
+                    "itemCount": len(order.items),
+                    "orderDate": order.order_date,
                 },
             )
 
@@ -161,6 +173,9 @@ class OrderService:
             "status": "status",
             "items": "items",
             "fulfilledBy": "fulfilled_by",
+            "fulfilled_by": "fulfilled_by",
+            "familyId": "family_id",
+            "family_id": "family_id",
             "publishTrigger": "publish_trigger",
             "orderDate": "order_date",
             "totalExpense": "total_expense",
@@ -175,17 +190,45 @@ class OrderService:
                         OrderItem(**item) if isinstance(item, dict) else item
                         for item in value
                     ]
+                elif model_key in ("fulfilled_by", "family_id") and value:
+                    try:
+                        value = PydanticObjectId(str(value))
+                    except Exception:
+                        pass
                 update_data[model_key] = value
+
+        # If Sethji or Admin is updating/fulfilling/archiving, automatically record fulfilled_by if not provided
+        if user.role in (UserRole.ADMIN, UserRole.SETHJI):
+            new_status = update_data.get("status", order.status)
+            if "fulfilled_by" not in update_data:
+                if new_status in (OrderStatus.FULFILLING, OrderStatus.ARCHIVED):
+                    update_data["fulfilled_by"] = user.id
+                elif not order.fulfilled_by and user.role == UserRole.SETHJI:
+                    update_data["fulfilled_by"] = user.id
 
         await order.set(update_data)
 
         if order.family_id:
+            updated_status = update_data.get("status", order.status)
+            status_val = updated_status.value if hasattr(updated_status, "value") else str(updated_status)
+            batch_id_val = update_data.get("batch_id", order.batch_id)
+            is_finalized = bool(status_val == "Archived" and batch_id_val)
+            role_val = user.role.value if hasattr(user.role, "value") else str(user.role)
             await ws_manager.broadcast_to_family(
-                order.family_id,
+                str(order.family_id),
                 "order_updated",
                 {
                     "orderId": order_id,
-                    "status": update_data.get("status", order.status),
+                    "status": status_val,
+                    "createdBy": str(order.created_by) if order.created_by else None,
+                    "createdByName": order.created_by_name or "Family Member",
+                    "updatedBy": str(user.id),
+                    "updatedByName": user.display_name or (user.email.split("@")[0] if user.email else "User"),
+                    "updatedByRole": role_val,
+                    "itemCount": len(order.items),
+                    "totalExpense": update_data.get("total_expense", order.total_expense) or 0,
+                    "batchId": batch_id_val,
+                    "isFinalized": is_finalized,
                 },
             )
 
@@ -204,7 +247,7 @@ class OrderService:
 
         if order.family_id:
             await ws_manager.broadcast_to_family(
-                order.family_id,
+                str(order.family_id),
                 "order_deleted",
                 {"orderId": order_id},
             )

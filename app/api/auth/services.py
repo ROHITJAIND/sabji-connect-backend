@@ -41,7 +41,7 @@ class AuthService:
                 is_active=user.is_active,
             )
 
-        fids = list(user.family_ids or [])
+        fids = [str(fid) for fid in (user.family_ids or [])]
 
         return UserResponse(
             id=str(user.id),

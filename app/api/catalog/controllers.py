@@ -1,4 +1,4 @@
-﻿"""Catalog controller — delegates to CatalogService."""
+"""Catalog controller — delegates to CatalogService."""
 
 from typing import Optional
 
@@ -29,3 +29,7 @@ class CatalogController:
     @staticmethod
     async def delete_item(item_id: str) -> dict:
         return await CatalogService.delete_item(item_id)
+
+    @staticmethod
+    async def upload_image(file, folder: Optional[str] = "catalog") -> dict:
+        return await CatalogService.upload_image(file, folder=folder)

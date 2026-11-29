@@ -27,7 +27,7 @@ class FamilyService:
             fids = list(user.family_ids or [])
             if not fids:
                 return []
-            obj_ids = [PydanticObjectId(fid) for fid in fids if PydanticObjectId.is_valid(fid)]
+            obj_ids = [PydanticObjectId(str(fid)) for fid in fids if PydanticObjectId.is_valid(str(fid))]
             families = await Family.find({"_id": {"$in": obj_ids}}).to_list()
 
         return [FamilyResponse(id=str(f.id), name=f.name, members=[str(m) for m in (f.members or [])]) for f in families]
@@ -75,11 +75,12 @@ class FamilyService:
             raise NotFoundError("Family not found")
 
         member_oids = family.members or []
+        fid_oids = [family_id, PydanticObjectId(family_id)] if PydanticObjectId.is_valid(family_id) else [family_id]
         members = await User.find(
             {
                 "$or": [
                     {"_id": {"$in": member_oids}},
-                    {"family_ids": family_id},
+                    {"family_ids": {"$in": fid_oids}},
                 ],
                 "is_active": True,
             }
@@ -121,9 +122,10 @@ class FamilyService:
             await family.save()
 
         # Update User's family_ids list
-        fids = list(user.family_ids or [])
-        if family_id not in fids:
-            fids.append(family_id)
+        fam_oid = PydanticObjectId(str(family_id))
+        fids = [PydanticObjectId(str(f)) for f in (user.family_ids or []) if PydanticObjectId.is_valid(str(f))]
+        if fam_oid not in fids:
+            fids.append(fam_oid)
 
         await user.set(
             {
@@ -159,7 +161,7 @@ class FamilyService:
             await family.save()
 
         # Update User's family_ids list
-        fids = [f for f in (member.family_ids or []) if f != family_id]
+        fids = [PydanticObjectId(str(f)) for f in (member.family_ids or []) if str(f) != str(family_id) and PydanticObjectId.is_valid(str(f))]
 
         await member.set(
             {
@@ -175,9 +177,10 @@ class FamilyService:
         if not family:
             raise NotFoundError("Family not found")
 
-        affected_users = await User.find({"family_ids": family_id}).to_list()
+        fid_oids = [family_id, PydanticObjectId(family_id)] if PydanticObjectId.is_valid(family_id) else [family_id]
+        affected_users = await User.find({"family_ids": {"$in": fid_oids}}).to_list()
         for m in affected_users:
-            fids = [f for f in (m.family_ids or []) if f != family_id]
+            fids = [PydanticObjectId(str(f)) for f in (m.family_ids or []) if str(f) != str(family_id) and PydanticObjectId.is_valid(str(f))]
             await m.set({
                 "family_ids": fids,
                 "updated_at": datetime.now(timezone.utc),

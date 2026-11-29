@@ -1,4 +1,4 @@
-﻿"""
+"""
 Environment configuration for Sabji Connect — Family Groceries.
 """
 
@@ -41,6 +41,7 @@ class Env(BaseSettings):
     CLOUDINARY_CLOUD_NAME: Optional[str] = None
     CLOUDINARY_API_KEY: Optional[str] = None
     CLOUDINARY_API_SECRET: Optional[str] = None
+    CLOUDINARY_URL: Optional[str] = None
 
     # ── FCM Push Notifications ───────────────────────────────────
     FCM_SERVER_KEY: Optional[str] = None

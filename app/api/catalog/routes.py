@@ -1,8 +1,8 @@
-﻿"""Catalog routes."""
+"""Catalog routes."""
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, File, Query, UploadFile
 
 from app.api.catalog.controllers import CatalogController
 from app.api.catalog.schemas import (
@@ -41,3 +41,13 @@ async def update_catalog_item(item_id: str, body: CatalogItemUpdate):
 async def delete_catalog_item(item_id: str):
     """Admin-only: Soft-delete a catalog item."""
     return await CatalogController.delete_item(item_id)
+
+
+@router.post("/upload-image")
+async def upload_catalog_image(
+    file: UploadFile = File(...),
+    folder: Optional[str] = Query("catalog"),
+    user: CurrentUser = None,
+):
+    """Upload image to Cloudinary and return secure URL. Accessible to all authenticated users."""
+    return await CatalogController.upload_image(file, folder=folder)

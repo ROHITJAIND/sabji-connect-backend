@@ -42,12 +42,30 @@ class Order(Document, BaseDocument):
     status: OrderStatus = OrderStatus.DRAFT
     items: list[OrderItem] = Field(default_factory=list)
     created_by_name: str = "Family Member"
-    family_id: Optional[str] = None
+    family_id: Optional[PydanticObjectId] = None
     order_date: str = ""  # ISO date string YYYY-MM-DD
-    fulfilled_by: Optional[str] = None  # User ID of Sethji
+    fulfilled_by: Optional[PydanticObjectId] = None  # User ID of Sethji
     publish_trigger: Optional[str] = None  # Timestamp for push notification dedup
     total_expense: Optional[float] = 0.0
     batch_id: Optional[str] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def clean_order_fields(cls, data: Any):
+        if isinstance(data, dict):
+            fid = data.get("family_id") or data.get("familyId")
+            if fid:
+                try:
+                    data["family_id"] = PydanticObjectId(str(fid))
+                except Exception:
+                    data["family_id"] = None
+            ffby = data.get("fulfilled_by") or data.get("fulfilledBy")
+            if ffby:
+                try:
+                    data["fulfilled_by"] = PydanticObjectId(str(ffby))
+                except Exception:
+                    data["fulfilled_by"] = None
+        return data
 
     class Settings:
         name = "orders"

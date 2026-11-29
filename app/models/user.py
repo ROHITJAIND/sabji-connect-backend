@@ -1,7 +1,8 @@
 """User model — maps to the 'users' collection in MongoDB."""
 
 from typing import Optional
-from beanie import Document
+from bson import ObjectId
+from beanie import Document, PydanticObjectId
 from pydantic import Field, field_validator
 from app.models.base import BaseDocument
 from app.models.enums import UserRole
@@ -12,7 +13,7 @@ class User(Document, BaseDocument):
     hashed_password: str
     display_name: str = ""
     role: UserRole = UserRole.HUKUM
-    family_ids: list[str] = Field(default_factory=list)  # List of MongoDB ObjectId strings of Families
+    family_ids: list[PydanticObjectId] = Field(default_factory=list)  # List of MongoDB ObjectIds of Families
     email: Optional[str] = None
     avatar_url: Optional[str] = None
     fcm_token: Optional[str] = None
@@ -24,6 +25,19 @@ class User(Document, BaseDocument):
         if v:
             return str(v).strip().lower()
         return v
+
+    @field_validator("family_ids", mode="before")
+    @classmethod
+    def validate_family_ids(cls, v):
+        if not v:
+            return []
+        res = []
+        for item in v:
+            if isinstance(item, (PydanticObjectId, ObjectId)):
+                res.append(PydanticObjectId(str(item)))
+            elif isinstance(item, str) and PydanticObjectId.is_valid(item):
+                res.append(PydanticObjectId(item))
+        return res
 
     class Settings:
         name = "users"
