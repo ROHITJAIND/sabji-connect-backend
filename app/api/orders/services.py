@@ -11,6 +11,7 @@ from app.api.orders.schemas import (
 )
 from app.api.websocket.services import ws_manager
 from app.core.exceptions import BadRequestError, NotAuthorizedError, NotFoundError
+from app.core.logger import logger
 from app.models.enums import OrderStatus, UserRole
 from app.models.order import Order, OrderItem
 from app.models.user import User
@@ -164,7 +165,7 @@ class OrderService:
                     )
                 )
             except Exception:
-                pass
+                logger.exception("Failed to schedule order-created push notification")
 
         return OrderService.serialize_order(order)
 
@@ -280,7 +281,7 @@ class OrderService:
                             )
                         )
             except Exception:
-                pass
+                logger.exception("Failed to schedule order-updated push notification")
 
         return OrderService.serialize_order(order)
 

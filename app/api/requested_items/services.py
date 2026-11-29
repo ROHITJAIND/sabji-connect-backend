@@ -8,6 +8,7 @@ from app.api.requested_items.schemas import (
     RequestedItemResponse,
 )
 from app.core.exceptions import NotFoundError
+from app.core.logger import logger
 from app.models.catalog import CatalogItem
 from app.models.enums import RequestedItemStatus, UserRole
 from app.models.requested_item import RequestedItem
@@ -100,9 +101,8 @@ class RequestedItemService:
                 )
             )
         except Exception:
-            pass
+            logger.exception("Failed to schedule custom-item push notification")
 
-        return {"id": str(item.id), "name": item.name, "status": RequestedItemStatus.PENDING.value}
 
     @staticmethod
     async def approve_item(

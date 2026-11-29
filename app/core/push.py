@@ -131,16 +131,20 @@ async def notify_family_roles(
     if not conditions:
         return
 
-    users = await User.find({"$or": conditions, "is_active": True}).to_list()
-    target_ids = []
-    for u in users:
-        if exclude_user_id and str(u.id) == str(exclude_user_id):
-            continue
-        target_ids.append(u.id)
+    try:
+        users = await User.find({"$or": conditions, "is_active": True}).to_list()
+        target_ids = []
+        for u in users:
+            if exclude_user_id and str(u.id) == str(exclude_user_id):
+                continue
+            target_ids.append(u.id)
 
-    logger.info("📢 notify_family_roles: family=%s target_users=%d (%s)", family_id, len(target_ids), [str(t) for t in target_ids])
-    if target_ids:
-        await notify_users(target_ids, title, body, data)
+        logger.info("📢 notify_family_roles: family=%s target_users=%d (%s)", family_id, len(target_ids), [str(t) for t in target_ids])
+        if target_ids:
+            await notify_users(target_ids, title, body, data)
+    except Exception:
+        logger.exception("notify_family_roles failed for family=%s", family_id)
+
 
 
 def DateNow() -> int:
