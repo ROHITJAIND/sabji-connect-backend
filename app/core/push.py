@@ -113,13 +113,19 @@ async def notify_family_roles(
     if UserRole.ADMIN in roles:
         conditions.append({"role": UserRole.ADMIN})
 
-    # Non-admin roles must match family_id
+    # Non-admin roles (e.g. Sethji or Hukum)
     non_admin_roles = [r for r in roles if r != UserRole.ADMIN]
     if non_admin_roles:
-        f_query = {"role": {"$in": non_admin_roles}}
-        if fam_oid:
-            f_query["family_ids"] = {"$in": [fam_oid, str(family_id)]}
-        conditions.append(f_query)
+        target_fids = [fam_oid, str(family_id)] if fam_oid else [str(family_id)]
+        conditions.append({
+            "role": {"$in": non_admin_roles},
+            "$or": [
+                {"family_ids": {"$in": target_fids}},
+                {"family_ids": {"$size": 0}},
+                {"family_ids": []},
+                {"family_ids": None},
+            ],
+        })
 
     if not conditions:
         return

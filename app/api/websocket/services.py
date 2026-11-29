@@ -20,7 +20,6 @@ class ConnectionManager:
         self._lock = asyncio.Lock()
 
     async def connect(self, websocket: WebSocket, family_id: str, user_id: str) -> None:
-        await websocket.accept()
         async with self._lock:
             if family_id not in self._connections:
                 self._connections[family_id] = set()

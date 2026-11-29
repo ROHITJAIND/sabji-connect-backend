@@ -26,6 +26,9 @@ async def websocket_endpoint(
         await websocket.close(code=4001, reason="Invalid token")
         return
 
+    # Accept the WebSocket connection exactly once
+    await websocket.accept()
+
     subscribed_channels = [family_id] if family_id else []
 
     try:
